@@ -11,6 +11,8 @@ import Filters from './pages/Filters';
 import Lamps from './pages/Lamps';
 import Suppliers from './pages/Suppliers';
 import Training from './pages/Training';
+import EyeExams from './pages/EyeExams';
+import FilterStock from './pages/FilterStock';
 import './index.css';
 
 const PAGES = {
@@ -21,6 +23,8 @@ const PAGES = {
   lamps: Lamps,
   suppliers: Suppliers,
   training: Training,
+  eyeExams: EyeExams,
+  filterStock: FilterStock,
 };
 
 function Login({ onLogin }) {

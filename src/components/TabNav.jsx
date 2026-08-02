@@ -6,6 +6,8 @@ const TABS = [
   { id: 'lamps',     label: 'מנורות' },
   { id: 'suppliers', label: 'ספקים' },
   { id: 'training',  label: 'הדרכות' },
+  { id: 'eyeExams',    label: 'בדיקות עיניים' },
+  { id: 'filterStock', label: 'מלאי פילטרים' },
 ];
 
 export default function TabNav({ active, onChange }) {
