@@ -1,7 +1,8 @@
 import { useState, useMemo } from 'react';
 import { parseDate } from '../utils/dateUtils';
 
-const DATE_FIELDS = ['תאריך בדיקה', 'מועד הבא', 'תאריך כיול', 'תאריך אחרון', 'תוקף עד', '_nextDate'];
+const DATE_FIELDS = ['תאריך בדיקה', 'מועד הבא', 'תאריך כיול', 'תאריך אחרון', 'תוקף עד', '_nextDate', 'תאריך ביצוע', 'תאריך הבא'];
+const NUMBER_FIELDS = ['כמות מלאי', 'כמות מינימום'];
 const STATUS_ORDER = { red: 0, amber: 1, green: 2, gray: 3 };
 
 export function useSortable(rows) {
@@ -31,6 +32,8 @@ export function useSortable(rows) {
         else if (!da) cmp = 1;
         else if (!db) cmp = -1;
         else cmp = da - db;
+      } else if (NUMBER_FIELDS.includes(sort.col)) {
+        cmp = (Number(va) || 0) - (Number(vb) || 0);
       } else {
         cmp = String(va).localeCompare(String(vb), 'he');
       }

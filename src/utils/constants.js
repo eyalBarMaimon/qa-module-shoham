@@ -3,6 +3,7 @@ export const STATUS_THRESHOLDS = {
   machines: 60,
   suppliers: 90,
   filters: 90,
+  eyeExams: 90,
 };
 
 export const INACTIVE_VALUES = ['לא בשימוש', 'לא נדרש כיול', 'לא נדרש', 'לא נדרש פילטר', 'NA', '-', ''];
@@ -15,6 +16,8 @@ export const TAB_CHAPTERS = {
   lamps: 'Laser Lamps Log',
   suppliers: 'Approved Suppliers List',
   training: 'F-6.2-2 Annual Training Plan',
+  eyeExams: 'Employee Eye Examination Log',
+  filterStock: 'Filter Stock Log',
 };
 
 export const TAB_SUBJECTS = {
@@ -25,6 +28,8 @@ export const TAB_SUBJECTS = {
   lamps: 'מנורות לייזר',
   suppliers: 'ספקים מאושרים',
   training: 'תוכנית הדרכה שנתית',
+  eyeExams: 'בדיקות עיניים לעובדים',
+  filterStock: 'מלאי פילטרים',
 };
 
 export const APP_VERSION = import.meta.env.VITE_APP_VERSION || '1.0.6';

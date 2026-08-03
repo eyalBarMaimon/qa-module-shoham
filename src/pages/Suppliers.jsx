@@ -81,6 +81,91 @@ function AddSupplierDialog({ onClose, onSave }) {
   );
 }
 
+// ── Edit supplier details dialog ─────────────────────────────────────────────
+function EditSupplierDialog({ supplier, suppliersCol, historyCol, onClose }) {
+  const [form, setForm] = useState({
+    'שם ספק':    supplier['שם ספק']    || '',
+    'סוג הסמכה': supplier['סוג הסמכה'] || supplier['תעודת ISO'] || '',
+  });
+  const [saving, setSaving] = useState(false);
+
+  useEffect(() => {
+    const handler = e => { if (e.key === 'Escape') onClose(); };
+    window.addEventListener('keydown', handler);
+    return () => window.removeEventListener('keydown', handler);
+  }, [onClose]);
+
+  async function handleSave() {
+    if (!form['שם ספק'].trim()) return;
+    setSaving(true);
+
+    const realRecords = historyCol.data.filter(r => r.supplier_id === supplier._id);
+    if (realRecords.length === 0 && (supplier['תוקף עד'] || supplier['הערות'] || supplier['סוג הסמכה'])) {
+      await historyCol.appendRow({
+        supplier_id: supplier._id,
+        'שם ספק':    supplier['שם ספק'],
+        'סוג הסמכה': supplier['סוג הסמכה'] || supplier['תעודת ISO'] || '—',
+        'תוקף עד':   supplier['תוקף עד'] || '—',
+        'הערות':     supplier['הערות']   || '—',
+        recordedAt:  '2000-01-01T00:00:00.000Z',
+      });
+    }
+
+    await suppliersCol.updateRow(supplier._id, form);
+    suppliersCol.setData(prev => prev.map(r => r._id === supplier._id ? { ...r, ...form } : r));
+
+    await historyCol.appendRow({
+      supplier_id: supplier._id,
+      'שם ספק':    form['שם ספק'],
+      'סוג הסמכה': form['סוג הסמכה'] || '—',
+      'תוקף עד':   supplier['תוקף עד'] || '—',
+      'הערות':     supplier['הערות']   || '—',
+      recordedAt:  new Date().toISOString(),
+    });
+    await historyCol.fetchSheet();
+
+    setSaving(false);
+    onClose(form);
+  }
+
+  return (
+    <div className="fixed inset-0 bg-black bg-opacity-40 flex items-center justify-center z-50 p-4" onClick={onClose}>
+      <div className="bg-white rounded shadow-xl w-full max-w-md" dir="rtl" onClick={e => e.stopPropagation()}>
+        <div className="flex justify-between items-center px-5 py-3 border-b border-gray-200">
+          <div className="font-bold text-base">עריכת פרטי ספק</div>
+          <button onClick={onClose} className="text-gray-400 hover:text-gray-600 text-xl leading-none">×</button>
+        </div>
+        <div className="px-5 py-4 flex flex-col gap-3">
+          <div>
+            <label className="text-xs text-gray-500 block mb-1">שם ספק</label>
+            <input
+              value={form['שם ספק']}
+              onChange={e => setForm(f => ({ ...f, 'שם ספק': e.target.value }))}
+              className="border border-gray-300 rounded px-2 py-1.5 text-sm w-full focus:outline-none focus:border-blue-400"
+            />
+          </div>
+          <div>
+            <label className="text-xs text-gray-500 block mb-1">סוג הסמכה (שם תקן)</label>
+            <input
+              value={form['סוג הסמכה']}
+              onChange={e => setForm(f => ({ ...f, 'סוג הסמכה': e.target.value }))}
+              placeholder="לדוגמה: ISO 9001"
+              className="border border-gray-300 rounded px-2 py-1.5 text-sm w-full focus:outline-none focus:border-blue-400"
+            />
+          </div>
+        </div>
+        <div className="px-5 pb-4 flex justify-end gap-2">
+          <button onClick={onClose} className="px-4 py-1.5 rounded text-sm border border-gray-300 hover:bg-gray-50">ביטול</button>
+          <button onClick={handleSave} disabled={saving || !form['שם ספק'].trim()}
+            className="bg-blue-600 text-white px-4 py-1.5 rounded text-sm hover:bg-blue-700 disabled:opacity-50">
+            {saving ? 'שומר...' : 'שמור'}
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
 // ── Supplier update + history dialog ─────────────────────────────────────────
 function SupplierDialog({ supplier, onClose, historyCol, suppliersCol }) {
   const [deletingId, setDeletingId] = useState(null);
@@ -90,9 +175,10 @@ function SupplierDialog({ supplier, onClose, historyCol, suppliersCol }) {
       .filter(r => r.supplier_id === supplier._id)
       .sort((a, b) => (b.recordedAt || '').localeCompare(a.recordedAt || ''));
 
-    if (records.length === 0 && (supplier['תוקף עד'] || supplier['הערות'])) {
+    if (records.length === 0 && (supplier['תוקף עד'] || supplier['הערות'] || supplier['סוג הסמכה'])) {
       return [{
         _baseline: true,
+        'סוג הסמכה': supplier['סוג הסמכה'] || supplier['תעודת ISO'] || '—',
         'תוקף עד': supplier['תוקף עד'] || '—',
         'הערות':   supplier['הערות']   || '—',
         recordedAt: '',
@@ -117,23 +203,25 @@ function SupplierDialog({ supplier, onClose, historyCol, suppliersCol }) {
     setSaving(true);
 
     const realRecords = historyCol.data.filter(r => r.supplier_id === supplier._id);
-    if (realRecords.length === 0 && (supplier['תוקף עד'] || supplier['הערות'])) {
+    if (realRecords.length === 0 && (supplier['תוקף עד'] || supplier['הערות'] || supplier['סוג הסמכה'])) {
       await historyCol.appendRow({
         supplier_id: supplier._id,
-        'שם ספק':   supplier['שם ספק'],
-        'תוקף עד':  supplier['תוקף עד'] || '—',
-        'הערות':    supplier['הערות']   || '—',
-        recordedAt: '2000-01-01T00:00:00.000Z',
+        'שם ספק':    supplier['שם ספק'],
+        'סוג הסמכה': supplier['סוג הסמכה'] || supplier['תעודת ISO'] || '—',
+        'תוקף עד':   supplier['תוקף עד'] || '—',
+        'הערות':     supplier['הערות']   || '—',
+        recordedAt:  '2000-01-01T00:00:00.000Z',
       });
     }
 
     const displayDate = toDisplay(form.תוקף_עד);
     await historyCol.appendRow({
       supplier_id: supplier._id,
-      'שם ספק':   supplier['שם ספק'],
-      'תוקף עד':  displayDate || '—',
-      'הערות':    form.הערות || '—',
-      recordedAt: new Date().toISOString(),
+      'שם ספק':    supplier['שם ספק'],
+      'סוג הסמכה': supplier['סוג הסמכה'] || supplier['תעודת ISO'] || '—',
+      'תוקף עד':   displayDate || '—',
+      'הערות':     form.הערות || '—',
+      recordedAt:  new Date().toISOString(),
     });
 
     await suppliersCol.updateRow(supplier._id, { 'תוקף עד': displayDate, 'הערות': form.הערות });
@@ -201,6 +289,7 @@ function SupplierDialog({ supplier, onClose, historyCol, suppliersCol }) {
             <table className="w-full text-sm border-collapse">
               <thead>
                 <tr className="bg-gray-100 text-right">
+                  <th className="border border-gray-200 px-3 py-1.5 font-semibold">סוג הסמכה</th>
                   <th className="border border-gray-200 px-3 py-1.5 font-semibold">תוקף עד</th>
                   <th className="border border-gray-200 px-3 py-1.5 font-semibold">הערות</th>
                   <th className="border border-gray-200 px-3 py-1.5 font-semibold">תאריך עדכון</th>
@@ -211,9 +300,10 @@ function SupplierDialog({ supplier, onClose, historyCol, suppliersCol }) {
                 {history.map((r, i) => (
                   <tr key={r._id || i} className={r._baseline ? 'bg-yellow-50' : i % 2 === 0 ? 'bg-white' : 'bg-gray-50'}>
                     <td className="border border-gray-200 px-3 py-1.5">
-                      {r['תוקף עד']}
+                      {r['סוג הסמכה']}
                       {r._baseline && <span className="mr-2 text-xs text-yellow-700">(נתון קיים)</span>}
                     </td>
+                    <td className="border border-gray-200 px-3 py-1.5">{r['תוקף עד']}</td>
                     <td className="border border-gray-200 px-3 py-1.5">{r['הערות']}</td>
                     <td className="border border-gray-200 px-3 py-1.5 text-gray-400 text-xs" dir="ltr">
                       {r.recordedAt && r.recordedAt !== '2000-01-01T00:00:00.000Z'
@@ -248,6 +338,7 @@ export default function Suppliers({ autoOpen, onAutoOpened }) {
   const [search, setSearch]             = useState('');
   const [filterStatus, setFilterStatus] = useState('all');
   const [activeSup, setActiveSup]       = useState(null);
+  const [editSup, setEditSup]           = useState(null);
   const [showAddDialog, setShowAddDialog] = useState(false);
 
   useEffect(() => {
@@ -346,13 +437,19 @@ export default function Suppliers({ autoOpen, onAutoOpened }) {
               <td className="border border-[#999] px-3 py-1.5">{r['תוקף עד']}</td>
               <td className="border border-[#999] px-3 py-1.5">{r['הערות']}</td>
               <td className="border border-[#999] px-3 py-1.5"><StatusBadge status={r._status} /></td>
-              <td className="border border-[#999] px-2 py-1.5 text-center">
-                <button
-                  onClick={() => setActiveSup(r)}
-                  className="text-blue-600 text-xs hover:underline whitespace-nowrap"
-                >
-                  עדכן / היסטוריה
-                </button>
+              <td className="border border-[#999] px-2 py-1.5 text-center whitespace-nowrap">
+                <div className="flex items-center justify-center gap-2">
+                  <button
+                    onClick={() => setActiveSup(r)}
+                    className="text-blue-600 text-xs hover:underline whitespace-nowrap"
+                  >
+                    עדכן / היסטוריה
+                  </button>
+                  <button onClick={() => setEditSup(r)} title="עריכת שם ספק / תקן"
+                    className="text-gray-400 hover:text-blue-600 leading-none" style={{fontSize: '11px'}}>
+                    ✏️
+                  </button>
+                </div>
               </td>
             </tr>
           ))}
@@ -376,6 +473,20 @@ export default function Suppliers({ autoOpen, onAutoOpened }) {
         <AddSupplierDialog
           onClose={() => setShowAddDialog(false)}
           onSave={handleAddSupplier}
+        />
+      )}
+
+      {editSup && (
+        <EditSupplierDialog
+          supplier={editSup}
+          suppliersCol={suppliersCol}
+          historyCol={historyCol}
+          onClose={updatedForm => {
+            if (updatedForm && activeSup?._id === editSup._id) {
+              setActiveSup(prev => prev ? { ...prev, ...updatedForm } : prev);
+            }
+            setEditSup(null);
+          }}
         />
       )}
     </div>

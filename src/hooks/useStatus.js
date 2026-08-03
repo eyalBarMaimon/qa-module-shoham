@@ -24,3 +24,13 @@ export function calcFilterStatus(lastDateStr, frequency) {
   if (days < -90) return 'amber';
   return 'green';
 }
+
+// Stock level status: red at/under minimum, amber when approaching it, green otherwise.
+export function calcStockStatus(quantity, minQuantity) {
+  const qty = Number(quantity);
+  const min = Number(minQuantity);
+  if (!Number.isFinite(qty) || !Number.isFinite(min)) return 'gray';
+  if (qty <= min) return 'red';
+  if (qty <= min * 1.5) return 'amber';
+  return 'green';
+}
