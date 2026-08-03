@@ -82,7 +82,7 @@ function AddSupplierDialog({ onClose, onSave }) {
 }
 
 // ── Edit supplier details dialog ─────────────────────────────────────────────
-function EditSupplierDialog({ supplier, suppliersCol, onClose }) {
+function EditSupplierDialog({ supplier, suppliersCol, historyCol, onClose }) {
   const [form, setForm] = useState({
     'שם ספק':    supplier['שם ספק']    || '',
     'סוג הסמכה': supplier['סוג הסמכה'] || supplier['תעודת ISO'] || '',
@@ -98,8 +98,32 @@ function EditSupplierDialog({ supplier, suppliersCol, onClose }) {
   async function handleSave() {
     if (!form['שם ספק'].trim()) return;
     setSaving(true);
+
+    const realRecords = historyCol.data.filter(r => r.supplier_id === supplier._id);
+    if (realRecords.length === 0 && (supplier['תוקף עד'] || supplier['הערות'] || supplier['סוג הסמכה'])) {
+      await historyCol.appendRow({
+        supplier_id: supplier._id,
+        'שם ספק':    supplier['שם ספק'],
+        'סוג הסמכה': supplier['סוג הסמכה'] || supplier['תעודת ISO'] || '—',
+        'תוקף עד':   supplier['תוקף עד'] || '—',
+        'הערות':     supplier['הערות']   || '—',
+        recordedAt:  '2000-01-01T00:00:00.000Z',
+      });
+    }
+
     await suppliersCol.updateRow(supplier._id, form);
     suppliersCol.setData(prev => prev.map(r => r._id === supplier._id ? { ...r, ...form } : r));
+
+    await historyCol.appendRow({
+      supplier_id: supplier._id,
+      'שם ספק':    form['שם ספק'],
+      'סוג הסמכה': form['סוג הסמכה'] || '—',
+      'תוקף עד':   supplier['תוקף עד'] || '—',
+      'הערות':     supplier['הערות']   || '—',
+      recordedAt:  new Date().toISOString(),
+    });
+    await historyCol.fetchSheet();
+
     setSaving(false);
     onClose(form);
   }
@@ -151,9 +175,10 @@ function SupplierDialog({ supplier, onClose, historyCol, suppliersCol }) {
       .filter(r => r.supplier_id === supplier._id)
       .sort((a, b) => (b.recordedAt || '').localeCompare(a.recordedAt || ''));
 
-    if (records.length === 0 && (supplier['תוקף עד'] || supplier['הערות'])) {
+    if (records.length === 0 && (supplier['תוקף עד'] || supplier['הערות'] || supplier['סוג הסמכה'])) {
       return [{
         _baseline: true,
+        'סוג הסמכה': supplier['סוג הסמכה'] || supplier['תעודת ISO'] || '—',
         'תוקף עד': supplier['תוקף עד'] || '—',
         'הערות':   supplier['הערות']   || '—',
         recordedAt: '',
@@ -178,23 +203,25 @@ function SupplierDialog({ supplier, onClose, historyCol, suppliersCol }) {
     setSaving(true);
 
     const realRecords = historyCol.data.filter(r => r.supplier_id === supplier._id);
-    if (realRecords.length === 0 && (supplier['תוקף עד'] || supplier['הערות'])) {
+    if (realRecords.length === 0 && (supplier['תוקף עד'] || supplier['הערות'] || supplier['סוג הסמכה'])) {
       await historyCol.appendRow({
         supplier_id: supplier._id,
-        'שם ספק':   supplier['שם ספק'],
-        'תוקף עד':  supplier['תוקף עד'] || '—',
-        'הערות':    supplier['הערות']   || '—',
-        recordedAt: '2000-01-01T00:00:00.000Z',
+        'שם ספק':    supplier['שם ספק'],
+        'סוג הסמכה': supplier['סוג הסמכה'] || supplier['תעודת ISO'] || '—',
+        'תוקף עד':   supplier['תוקף עד'] || '—',
+        'הערות':     supplier['הערות']   || '—',
+        recordedAt:  '2000-01-01T00:00:00.000Z',
       });
     }
 
     const displayDate = toDisplay(form.תוקף_עד);
     await historyCol.appendRow({
       supplier_id: supplier._id,
-      'שם ספק':   supplier['שם ספק'],
-      'תוקף עד':  displayDate || '—',
-      'הערות':    form.הערות || '—',
-      recordedAt: new Date().toISOString(),
+      'שם ספק':    supplier['שם ספק'],
+      'סוג הסמכה': supplier['סוג הסמכה'] || supplier['תעודת ISO'] || '—',
+      'תוקף עד':   displayDate || '—',
+      'הערות':     form.הערות || '—',
+      recordedAt:  new Date().toISOString(),
     });
 
     await suppliersCol.updateRow(supplier._id, { 'תוקף עד': displayDate, 'הערות': form.הערות });
@@ -262,6 +289,7 @@ function SupplierDialog({ supplier, onClose, historyCol, suppliersCol }) {
             <table className="w-full text-sm border-collapse">
               <thead>
                 <tr className="bg-gray-100 text-right">
+                  <th className="border border-gray-200 px-3 py-1.5 font-semibold">סוג הסמכה</th>
                   <th className="border border-gray-200 px-3 py-1.5 font-semibold">תוקף עד</th>
                   <th className="border border-gray-200 px-3 py-1.5 font-semibold">הערות</th>
                   <th className="border border-gray-200 px-3 py-1.5 font-semibold">תאריך עדכון</th>
@@ -272,9 +300,10 @@ function SupplierDialog({ supplier, onClose, historyCol, suppliersCol }) {
                 {history.map((r, i) => (
                   <tr key={r._id || i} className={r._baseline ? 'bg-yellow-50' : i % 2 === 0 ? 'bg-white' : 'bg-gray-50'}>
                     <td className="border border-gray-200 px-3 py-1.5">
-                      {r['תוקף עד']}
+                      {r['סוג הסמכה']}
                       {r._baseline && <span className="mr-2 text-xs text-yellow-700">(נתון קיים)</span>}
                     </td>
+                    <td className="border border-gray-200 px-3 py-1.5">{r['תוקף עד']}</td>
                     <td className="border border-gray-200 px-3 py-1.5">{r['הערות']}</td>
                     <td className="border border-gray-200 px-3 py-1.5 text-gray-400 text-xs" dir="ltr">
                       {r.recordedAt && r.recordedAt !== '2000-01-01T00:00:00.000Z'
@@ -451,6 +480,7 @@ export default function Suppliers({ autoOpen, onAutoOpened }) {
         <EditSupplierDialog
           supplier={editSup}
           suppliersCol={suppliersCol}
+          historyCol={historyCol}
           onClose={updatedForm => {
             if (updatedForm && activeSup?._id === editSup._id) {
               setActiveSup(prev => prev ? { ...prev, ...updatedForm } : prev);
