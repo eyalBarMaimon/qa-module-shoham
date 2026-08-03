@@ -1,4 +1,4 @@
-import { useEffect, useState, useMemo } from 'react';
+import { useEffect, useState, useMemo, useRef } from 'react';
 import DocHeader from '../components/DocHeader';
 import StatusBadge from '../components/StatusBadge';
 import SortableHeader from '../components/SortableHeader';
@@ -33,8 +33,44 @@ function calcNextDate(performedStr) {
   return formatDate(next);
 }
 
+// ── Employee name field: free text + pick from existing list ─────────────────
+function NameField({ value, onChange, employees }) {
+  const [showList, setShowList] = useState(false);
+  const dropRef = useRef(null);
+
+  useEffect(() => {
+    function handleClick(e) {
+      if (e.button !== 0) return;
+      if (dropRef.current && !dropRef.current.contains(e.target)) setShowList(false);
+    }
+    document.addEventListener('mousedown', handleClick);
+    return () => document.removeEventListener('mousedown', handleClick);
+  }, []);
+
+  return (
+    <div ref={dropRef} className="relative">
+      <div className="flex gap-1">
+        <input value={value} onChange={e => onChange(e.target.value)}
+          className="border border-gray-300 rounded px-2 py-1 text-sm focus:outline-none focus:border-blue-400 w-full" />
+        {employees.length > 0 && (
+          <button type="button" onClick={() => setShowList(s => !s)}
+            className="border border-gray-300 rounded px-2 text-gray-500 hover:text-blue-600 text-xs">▼</button>
+        )}
+      </div>
+      {showList && (
+        <div className="absolute top-full right-0 mt-1 bg-white border border-gray-200 rounded shadow-lg z-10 min-w-[150px] max-h-48 overflow-y-auto py-1">
+          {employees.map(e => (
+            <button key={e} type="button" onClick={() => { onChange(e); setShowList(false); }}
+              className="block w-full text-right px-3 py-1.5 text-sm hover:bg-blue-50">{e}</button>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
 // ── Add employee dialog ───────────────────────────────────────────────────────
-function AddExamDialog({ onClose, onSave }) {
+function AddExamDialog({ onClose, onSave, employees }) {
   const today = new Date().toISOString().slice(0, 10);
   const [form, setForm] = useState({
     'שם עובד':          '',
@@ -81,8 +117,11 @@ function AddExamDialog({ onClose, onSave }) {
         <div className="px-5 py-4 grid grid-cols-2 gap-3">
           <div className="col-span-2">
             <label className="text-xs text-gray-500 block mb-1">שם עובד *</label>
-            <input value={form['שם עובד']} onChange={e => setForm(f => ({ ...f, 'שם עובד': e.target.value }))}
-              className="border border-gray-300 rounded px-2 py-1 text-sm focus:outline-none focus:border-blue-400 w-full" />
+            <NameField
+              value={form['שם עובד']}
+              onChange={v => setForm(f => ({ ...f, 'שם עובד': v }))}
+              employees={employees}
+            />
           </div>
           <div className="col-span-2">
             <label className="text-xs text-gray-500 block mb-1">סוג בדיקה</label>
@@ -113,7 +152,7 @@ function AddExamDialog({ onClose, onSave }) {
 }
 
 // ── Edit employee/test-type dialog ────────────────────────────────────────────
-function EditExamDialog({ exam, examsCol, onClose }) {
+function EditExamDialog({ exam, examsCol, onClose, employees }) {
   const [form, setForm] = useState({
     'שם עובד':   exam['שם עובד']   || '',
     'סוג בדיקה': exam['סוג בדיקה'] || '',
@@ -142,16 +181,22 @@ function EditExamDialog({ exam, examsCol, onClose }) {
           <button onClick={onClose} className="text-gray-400 hover:text-gray-600 text-xl leading-none">×</button>
         </div>
         <div className="px-5 py-4 flex flex-col gap-3">
-          {[['שם עובד', 'שם עובד'], ['סוג בדיקה', 'סוג בדיקה']].map(([field, label]) => (
-            <div key={field}>
-              <label className="text-xs text-gray-500 block mb-1">{label}</label>
-              <input
-                value={form[field]}
-                onChange={e => setForm(f => ({ ...f, [field]: e.target.value }))}
-                className="border border-gray-300 rounded px-2 py-1.5 text-sm w-full focus:outline-none focus:border-blue-400"
-              />
-            </div>
-          ))}
+          <div>
+            <label className="text-xs text-gray-500 block mb-1">שם עובד</label>
+            <NameField
+              value={form['שם עובד']}
+              onChange={v => setForm(f => ({ ...f, 'שם עובד': v }))}
+              employees={employees}
+            />
+          </div>
+          <div>
+            <label className="text-xs text-gray-500 block mb-1">סוג בדיקה</label>
+            <input
+              value={form['סוג בדיקה']}
+              onChange={e => setForm(f => ({ ...f, 'סוג בדיקה': e.target.value }))}
+              className="border border-gray-300 rounded px-2 py-1.5 text-sm w-full focus:outline-none focus:border-blue-400"
+            />
+          </div>
         </div>
         <div className="px-5 pb-4 flex justify-end gap-2">
           <button onClick={onClose} className="px-4 py-1.5 rounded text-sm border border-gray-300 hover:bg-gray-50">ביטול</button>
@@ -338,6 +383,7 @@ function ExamDialog({ exam, onClose, historyCol, examsCol }) {
 export default function EyeExams({ autoOpen, onAutoOpened }) {
   const examsCol = useSheets('EyeExams');
   const historyCol = useSheets('EyeExamsHistory');
+  const empCol = useSheets('Employees');
   const [activeExam, setActiveExam] = useState(null);
   const [editExam, setEditExam] = useState(null);
   const [showAddDialog, setShowAddDialog] = useState(false);
@@ -346,7 +392,12 @@ export default function EyeExams({ autoOpen, onAutoOpened }) {
   useEffect(() => {
     examsCol.fetchSheet();
     historyCol.fetchSheet();
+    empCol.fetchSheet();
   }, []);
+
+  const employees = useMemo(() =>
+    empCol.data.map(r => r['שם'] || Object.values(r).find(v => v && v !== r._id)).filter(Boolean),
+    [empCol.data]);
 
   useEffect(() => {
     if (!autoOpen || examsCol.data.length === 0) return;
@@ -471,6 +522,7 @@ export default function EyeExams({ autoOpen, onAutoOpened }) {
         <EditExamDialog
           exam={editExam}
           examsCol={examsCol}
+          employees={employees}
           onClose={updatedForm => {
             if (updatedForm && activeExam?._id === editExam._id) {
               setActiveExam(prev => prev ? { ...prev, ...updatedForm } : prev);
@@ -484,6 +536,7 @@ export default function EyeExams({ autoOpen, onAutoOpened }) {
         <AddExamDialog
           onClose={() => setShowAddDialog(false)}
           onSave={handleAddExam}
+          employees={employees}
         />
       )}
     </div>
