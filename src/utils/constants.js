@@ -32,5 +32,5 @@ export const TAB_SUBJECTS = {
   filterStock: 'מלאי פילטרים',
 };
 
-export const APP_VERSION = import.meta.env.VITE_APP_VERSION || '1.0.6';
+export const APP_VERSION = import.meta.env.VITE_APP_VERSION || '1.0.7';
 export const APP_PASSWORD = import.meta.env.VITE_APP_PASSWORD || 'shoham2024';
