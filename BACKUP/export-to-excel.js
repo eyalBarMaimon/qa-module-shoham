@@ -1,7 +1,9 @@
 import { readFileSync, writeFileSync, mkdirSync, existsSync } from 'fs';
 import { fileURLToPath } from 'url';
 import { dirname, join } from 'path';
+import { createInterface } from 'readline/promises';
 import { initializeApp } from 'firebase/app';
+import { getAuth, signInWithEmailAndPassword, signOut } from 'firebase/auth';
 import { getFirestore, collection, getDocs } from 'firebase/firestore';
 import * as XLSX from 'xlsx';
 
@@ -31,6 +33,17 @@ function parseEnv(path) {
         return [l.slice(0, idx).trim(), l.slice(idx + 1).trim()];
       })
   );
+}
+
+// ─── sign in ──────────────────────────────────────────────────────────────────
+
+const APP_USER_EMAIL = 'qa-app@mshoham-quality-module.firebaseapp.com';
+
+async function askPassword() {
+  const rl = createInterface({ input: process.stdin, output: process.stdout });
+  const answer = await rl.question('QA app password: ');
+  rl.close();
+  return answer;
 }
 
 // ─── collections ─────────────────────────────────────────────────────────────
@@ -194,7 +207,10 @@ async function main() {
     appId:             env.VITE_FIREBASE_APP_ID,
   });
 
+  const auth = getAuth(app);
+  await signInWithEmailAndPassword(auth, APP_USER_EMAIL, await askPassword());
   await exportExcel(savePath, getFirestore(app));
+  await signOut(auth);
 
   if (githubRepo) {
     await downloadScanedDocs(savePath, githubRepo, env.GITHUB_TOKEN);

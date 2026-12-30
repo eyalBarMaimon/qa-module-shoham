@@ -33,4 +33,6 @@ export const TAB_SUBJECTS = {
 };
 
 export const APP_VERSION = import.meta.env.VITE_APP_VERSION || '1.0.7';
-export const APP_PASSWORD = import.meta.env.VITE_APP_PASSWORD || 'shoham2024';
+// Shared Firebase Auth user. Not a secret; must match firestore.rules.
+// The password exists only in Firebase Authentication. Never put it in the code.
+export const APP_USER_EMAIL = 'qa-app@mshoham-quality-module.firebaseapp.com';

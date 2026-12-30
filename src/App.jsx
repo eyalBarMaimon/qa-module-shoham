@@ -1,6 +1,9 @@
 import { useEffect, useState } from 'react';
+import { onAuthStateChanged, signInWithEmailAndPassword, signOut } from 'firebase/auth';
+import { auth } from './firebase';
 import { installTableClipboard } from './utils/tableClipboard';
-import { APP_PASSWORD } from './utils/constants';
+import { loginErrorMessage } from './utils/authErrors';
+import { APP_USER_EMAIL } from './utils/constants';
 import TabNav from './components/TabNav';
 import DocFooter from './components/DocFooter';
 import logo from './assets/logo.jpeg';
@@ -27,17 +30,20 @@ const PAGES = {
   filterStock: FilterStock,
 };
 
-function Login({ onLogin }) {
+function Login() {
   const [pw, setPw] = useState('');
-  const [err, setErr] = useState(false);
+  const [err, setErr] = useState('');
+  const [busy, setBusy] = useState(false);
 
-  function handleSubmit(e) {
+  async function handleSubmit(e) {
     e.preventDefault();
-    if (pw === APP_PASSWORD) {
-      localStorage.setItem('qa_auth', '1');
-      onLogin();
-    } else {
-      setErr(true);
+    setBusy(true);
+    setErr('');
+    try {
+      await signInWithEmailAndPassword(auth, APP_USER_EMAIL, pw);
+    } catch (error) {
+      setErr(loginErrorMessage(error.code));
+      setBusy(false);
     }
   }
 
@@ -49,13 +55,13 @@ function Login({ onLogin }) {
         <input
           type="password"
           value={pw}
-          onChange={e => { setPw(e.target.value); setErr(false); }}
+          onChange={e => { setPw(e.target.value); setErr(''); }}
           placeholder="סיסמה"
           className="w-full border border-gray-300 rounded px-3 py-2 mb-3 text-center focus:outline-none focus:border-blue-400"
           autoFocus
         />
-        {err && <div className="text-red-500 text-sm mb-3">סיסמה שגויה</div>}
-        <button type="submit" className="w-full bg-blue-600 text-white py-2 rounded hover:bg-blue-700 font-medium">
+        {err && <div className="text-red-500 text-sm mb-3">{err}</div>}
+        <button type="submit" disabled={busy || !pw} className="w-full bg-blue-600 text-white py-2 rounded hover:bg-blue-700 font-medium disabled:opacity-50">
           כניסה
         </button>
       </form>
@@ -64,13 +70,15 @@ function Login({ onLogin }) {
 }
 
 export default function App() {
-  const [authed, setAuthed] = useState(() => localStorage.getItem('qa_auth') === '1');
+  const [user, setUser]     = useState(undefined); // undefined = still checking
   const [tab, setTab]       = useState('dashboard');
   const [autoOpen, setAutoOpen] = useState(null);
 
   useEffect(() => installTableClipboard(), []);
+  useEffect(() => onAuthStateChanged(auth, setUser), []);
 
-  if (!authed) return <Login onLogin={() => setAuthed(true)} />;
+  if (user === undefined) return <div className="min-h-screen bg-gray-100" />;
+  if (!user) return <Login />;
 
   const Page = PAGES[tab] || Dashboard;
 
@@ -84,7 +92,7 @@ export default function App() {
       <div className="max-w-7xl mx-auto p-2 sm:p-4">
         <div className="flex justify-end items-center mb-3">
           <button
-            onClick={() => { localStorage.removeItem('qa_auth'); setAuthed(false); }}
+            onClick={() => signOut(auth)}
             className="text-xs text-gray-400 hover:text-gray-600"
           >
             יציאה

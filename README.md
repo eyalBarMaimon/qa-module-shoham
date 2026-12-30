@@ -39,6 +39,11 @@ https://raw.githubusercontent.com/eyalBarMaimon/qa-module-shoham/main/Scanned_Do
 
 **אין לשמור טוקן במשתנה `VITE_*`** — הוא נחשף לכל מי שפותח את האתר.
 
+## כניסה והרשאות
+הכניסה היא דרך Firebase Authentication, עם משתמש משותף אחד (`APP_USER_EMAIL` ב-`src/utils/constants.js`). הסיסמה שמורה רק ב-Firebase, ומחליפים אותה שם: Authentication > Users.
+
+`firestore.rules` מתיר גישה רק למשתמש הזה. שינוי בקובץ נכנס לתוקף רק אחרי פרסום ב-Firebase Console: Firestore Database > Rules.
+
 ## מודולים
 | מודול | תיאור |
 |-------|--------|

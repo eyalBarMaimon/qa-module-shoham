@@ -2,7 +2,7 @@
 cd /d "%~dp0"
 
 :: Change these to configure the backup
-SET SAVE_PATH=E:\Downloads
+SET SAVE_PATH=%USERPROFILE%\Dropbox\QA-Backup
 SET GITHUB_REPO=eyalBarMaimon/qa-module-shoham
 
 echo Starting QA Backup...
