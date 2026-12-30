@@ -1,6 +1,5 @@
 const UPLOAD_TIMEOUT_MS = 30000;
-const GH_OWNER = 'eyalBarMaimon';
-const GH_REPO  = 'qa-module-shoham';
+const PASSWORD_KEY = 'qa_upload_password';
 
 // Builds filename: YYYYMMDD_serialnumber
 export function buildFileName(dateISO, identifier) {
@@ -17,52 +16,39 @@ function withTimeout(promise, ms) {
   return Promise.race([promise, timer]);
 }
 
-function fileToBase64(file) {
-  return new Promise((resolve, reject) => {
-    const reader = new FileReader();
-    reader.readAsDataURL(file);
-    reader.onload  = () => resolve((reader.result?.split(',')[1]) || '');
-    reader.onerror = reject;
-  });
+function getUploadPassword() {
+  const saved = sessionStorage.getItem(PASSWORD_KEY);
+  if (saved) return saved;
+  const entered = window.prompt('הזן סיסמת העלאת קבצים');
+  if (!entered) throw new Error('ההעלאה בוטלה — לא הוזנה סיסמת העלאה');
+  return entered;
 }
 
-// Uploads to GitHub repo qa-module-shoham under Scanned_Doc/
+// Uploads through the server function (functions/api/upload.js), which holds the
+// GitHub token. Never put a token in a VITE_* variable: it is public in the bundle.
 // Returns a raw.githubusercontent.com URL (permanently public)
 export async function uploadScanedDoc(file, category, folderName, fileName) {
-  const token = import.meta.env.VITE_GITHUB_TOKEN;
+  const password = getUploadPassword();
 
   const cleanFolder = String(folderName || '')
     .replace(/[^a-zA-Z0-9א-ת_-]/g, '_')
     .replace(/_+/g, '_')
     .replace(/^_|_$/g, '');
 
-  const ext  = file.name.split('.').pop().toLowerCase();
-  const path = `Scanned_Doc/${category}/${cleanFolder}/${fileName}.${ext}`;
-  const url  = `https://api.github.com/repos/${GH_OWNER}/${GH_REPO}/contents/${path}`;
+  const form = new FormData();
+  form.append('password', password);
+  form.append('category', category);
+  form.append('folder', cleanFolder);
+  form.append('name', fileName);
+  form.append('file', file, file.name);
 
   const uploadPromise = (async () => {
-    const base64 = await fileToBase64(file);
-
-    // If file already exists we need its SHA to overwrite
-    let sha;
-    const check = await fetch(url, { headers: { Authorization: `token ${token}` } });
-    if (check.ok) sha = (await check.json()).sha;
-
-    const body = { message: `Add scaned doc: ${path}`, content: base64 };
-    if (sha) body.sha = sha;
-
-    const res = await fetch(url, {
-      method: 'PUT',
-      headers: { Authorization: `token ${token}`, 'Content-Type': 'application/json' },
-      body: JSON.stringify(body),
-    });
-
-    if (!res.ok) {
-      const err = await res.json().catch(() => ({}));
-      throw new Error(err.message || `העלאה נכשלה (${res.status})`);
-    }
-
-    return `https://raw.githubusercontent.com/${GH_OWNER}/${GH_REPO}/main/${path}`;
+    const res = await fetch('/api/upload', { method: 'POST', body: form });
+    const data = await res.json().catch(() => ({}));
+    if (res.status === 401) sessionStorage.removeItem(PASSWORD_KEY);
+    if (!res.ok || !data.url) throw new Error(data.error || `העלאה נכשלה (${res.status})`);
+    sessionStorage.setItem(PASSWORD_KEY, password);
+    return data.url;
   })();
 
   return withTimeout(uploadPromise, UPLOAD_TIMEOUT_MS);

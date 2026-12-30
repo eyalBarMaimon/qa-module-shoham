@@ -32,6 +32,13 @@ https://raw.githubusercontent.com/eyalBarMaimon/qa-module-shoham/main/Scanned_Do
 
 האחסון **חינמי לחלוטין** — GitHub משמש כ-CDN ציבורי.
 
+### אבטחת ההעלאה
+ההעלאה עוברת דרך `functions/api/upload.js` (Cloudflare Pages Function). ב-Cloudflare Pages יש להגדיר שני Secrets:
+- `GITHUB_UPLOAD_TOKEN` — טוקן fine-grained למאגר הזה בלבד, Contents: Read and write
+- `UPLOAD_PASSWORD` — סיסמה אקראית וארוכה, שונה מסיסמת הכניסה
+
+**אין לשמור טוקן במשתנה `VITE_*`** — הוא נחשף לכל מי שפותח את האתר.
+
 ## מודולים
 | מודול | תיאור |
 |-------|--------|

@@ -119,7 +119,7 @@ async function exportExcel(savePath, db) {
 async function listDir(repoSlug, dirPath, token) {
   const res = await fetch(
     `https://api.github.com/repos/${repoSlug}/contents/${dirPath.split('/').map(encodeURIComponent).join('/')}`,
-    { headers: { 'User-Agent': 'qa-backup-script', Authorization: `token ${token}` } }
+    { headers: { 'User-Agent': 'qa-backup-script', ...(token && { Authorization: `token ${token}` }) } }
   );
   if (!res.ok) {
     console.log(`  Warning: GitHub API ${res.status} for ${dirPath}`);
@@ -162,7 +162,7 @@ async function downloadScanedDocs(savePath, repoSlug, token) {
     const rawUrl = `https://raw.githubusercontent.com/${repoSlug}/main/${encodedPath}`;
 
     try {
-      const res = await fetch(rawUrl, { headers: { 'User-Agent': 'qa-backup-script', Authorization: `token ${token}` } });
+      const res = await fetch(rawUrl, { headers: { 'User-Agent': 'qa-backup-script', ...(token && { Authorization: `token ${token}` }) } });
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
 
       writeFileSync(localPath, Buffer.from(await res.arrayBuffer()));
@@ -197,7 +197,7 @@ async function main() {
   await exportExcel(savePath, getFirestore(app));
 
   if (githubRepo) {
-    await downloadScanedDocs(savePath, githubRepo, env.VITE_GITHUB_TOKEN);
+    await downloadScanedDocs(savePath, githubRepo, env.GITHUB_TOKEN);
   }
 }
 
